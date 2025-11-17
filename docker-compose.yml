@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0.35
+    container_name: hospital-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root@Secure123
+      MYSQL_DATABASE: hospital
+      MYSQL_USER: hospitaluser
+      MYSQL_PASSWORD: hospital@Secure123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker-compose-init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 5s
+      retries: 10
+    networks:
+      - hospital-network
+
+  backend:
+    build:
+      context: ./hospital-backend-main
+      dockerfile: Dockerfile
+    container_name: hospital-backend
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/hospital
+      SPRING_DATASOURCE_USERNAME: hospitaluser
+      SPRING_DATASOURCE_PASSWORD: hospital@Secure123
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQL8Dialect
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      timeout: 5s
+      retries: 10
+    networks:
+      - hospital-network
+
+  frontend:
+    build:
+      context: ./hospital-frontend-main
+      dockerfile: Dockerfile
+    container_name: hospital-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_BACKEND_URL: http://backend:8081
+      NODE_ENV: development
+    depends_on:
+      - backend
+    networks:
+      - hospital-network
+
+  nginx:
+    image: nginx:latest
+    container_name: hospital-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - hospital-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  hospital-network:
+    driver: bridge

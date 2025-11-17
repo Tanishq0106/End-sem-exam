@@ -1,0 +1,21 @@
+module.exports = {
+  apps: [{
+    name: 'hospital-frontend',
+    script: 'npm',
+    args: 'run preview',
+    instances: 'max',
+    exec_mode: 'cluster',
+    env: {
+      NODE_ENV: 'production',
+      PORT: {{ app_port }}
+    },
+    error_file: '{{ app_home }}/logs/error.log',
+    out_file: '{{ app_home }}/logs/out.log',
+    log_file: '{{ app_home }}/logs/combined.log',
+    time_format: 'YYYY-MM-DD HH:mm:ss Z',
+    merge_logs: true,
+    autorestart: true,
+    max_memory_restart: '500M',
+    watch: false,
+  }]
+};

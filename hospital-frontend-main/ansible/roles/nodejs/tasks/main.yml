@@ -1,0 +1,46 @@
+---
+- name: Add Node.js apt repository
+  shell: |
+    curl -fsSL https://deb.nodesource.com/setup_{{ node_version }} | sudo -E bash -
+  args:
+    warn: no
+
+- name: Install Node.js and npm
+  apt:
+    name:
+      - nodejs
+    state: present
+    update_cache: yes
+
+- name: Verify Node.js installation
+  command: node --version
+  register: node_version_output
+  changed_when: false
+
+- name: Verify npm installation
+  command: npm --version
+  register: npm_version_output
+  changed_when: false
+
+- name: Display Node.js and npm versions
+  debug:
+    msg: |
+      Node.js Version: {{ node_version_output.stdout }}
+      npm Version: {{ npm_version_output.stdout }}
+
+- name: Install global npm packages
+  npm:
+    name: "{{ item }}"
+    global: yes
+    state: present
+  loop:
+    - pm2
+    - npm-check-updates
+
+- name: Create app directory
+  file:
+    path: "{{ app_home }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'

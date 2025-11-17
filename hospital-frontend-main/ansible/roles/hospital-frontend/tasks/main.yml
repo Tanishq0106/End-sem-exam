@@ -1,0 +1,65 @@
+---
+- name: Clone repository
+  git:
+    repo: "{{ app_repo }}"
+    dest: "{{ app_home }}/hospital-app"
+    version: "{{ app_repo_branch }}"
+    accept_hostkey: yes
+  become: yes
+  become_user: "{{ app_user }}"
+
+- name: Create environment file
+  template:
+    src: .env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0600'
+
+- name: Install dependencies
+  command: npm ci
+  args:
+    chdir: "{{ app_dir }}"
+  become: yes
+  become_user: "{{ app_user }}"
+  register: npm_install
+  changed_when: "'added' in npm_install.stderr"
+
+- name: Build frontend application
+  command: npm run build
+  args:
+    chdir: "{{ app_dir }}"
+  become: yes
+  become_user: "{{ app_user }}"
+  environment:
+    VITE_BACKEND_URL: "{{ backend_url }}"
+    NODE_ENV: production
+
+- name: Create PM2 ecosystem file
+  template:
+    src: ecosystem.config.js.j2
+    dest: "{{ app_dir }}/ecosystem.config.js"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0644'
+
+- name: Create systemd service file
+  template:
+    src: hospital-frontend.service.j2
+    dest: /etc/systemd/system/hospital-frontend.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload systemd
+
+- name: Create systemd service file for PM2
+  shell: |
+    sudo env PATH=$PATH:/usr/local/bin pm2 startup systemd -u {{ app_user }} --hp {{ app_home }}
+  become: yes
+  changed_when: false
+  ignore_errors: yes
+
+handlers:
+  - name: Reload systemd
+    systemd:
+      daemon_reload: yes

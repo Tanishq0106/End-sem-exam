@@ -1,0 +1,66 @@
+---
+- name: Deploy Hospital Frontend Application
+  hosts: web_servers
+  vars:
+    app_user: hospital
+    app_group: hospital
+    app_home: /home/hospital
+    app_repo: https://github.com/Tanishq0106/klucse.git
+    app_repo_branch: main
+    app_dir: "{{ app_home }}/hospital-frontend"
+    node_version: 20
+    backend_url: "{{ backend_url | default('http://backend.hospital.local') }}"
+    app_port: 3000
+    nginx_port: 80
+
+  pre_tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+      register: apt_update_result
+      retries: 3
+      delay: 10
+
+    - name: Upgrade all packages
+      apt:
+        upgrade: dist
+        autoremove: yes
+        autoclean: yes
+
+  roles:
+    - common
+    - nodejs
+    - hospital-frontend
+    - nginx
+
+  post_tasks:
+    - name: Start and enable services
+      systemd:
+        name: "{{ item }}"
+        state: started
+        enabled: yes
+        daemon_reload: yes
+      loop:
+        - nginx
+        - hospital-frontend
+
+    - name: Wait for application to be ready
+      uri:
+        url: "http://localhost:{{ app_port }}"
+        status_code: 200
+      register: result
+      until: result.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Print deployment summary
+      debug:
+        msg: |
+          ========================================
+          Hospital Frontend Deployed Successfully!
+          ========================================
+          Host: {{ inventory_hostname }}
+          Application URL: http://{{ inventory_hostname }}:{{ app_port }}
+          Backend URL: {{ backend_url }}
+          ========================================

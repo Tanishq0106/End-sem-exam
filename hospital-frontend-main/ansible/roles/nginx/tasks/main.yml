@@ -1,0 +1,51 @@
+---
+- name: Install nginx
+  apt:
+    name: nginx
+    state: present
+    update_cache: yes
+
+- name: Create nginx configuration
+  template:
+    src: hospital-frontend.conf.j2
+    dest: /etc/nginx/sites-available/hospital-frontend.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload nginx
+
+- name: Enable nginx configuration
+  file:
+    src: /etc/nginx/sites-available/hospital-frontend.conf
+    dest: /etc/nginx/sites-enabled/hospital-frontend.conf
+    state: link
+    force: yes
+  notify: Reload nginx
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Test nginx configuration
+  command: nginx -t
+  changed_when: false
+  register: nginx_test
+
+- name: Display nginx test result
+  debug:
+    msg: "{{ nginx_test.stdout }}"
+
+- name: Start and enable nginx
+  systemd:
+    name: nginx
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+handlers:
+  - name: Reload nginx
+    systemd:
+      name: nginx
+      state: reloaded

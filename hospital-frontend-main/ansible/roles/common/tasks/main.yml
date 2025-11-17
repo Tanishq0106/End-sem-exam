@@ -1,0 +1,76 @@
+---
+- name: Install required packages
+  apt:
+    name:
+      - curl
+      - wget
+      - git
+      - build-essential
+      - python3-dev
+      - python3-pip
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+      - lsb-release
+      - software-properties-common
+      - htop
+      - net-tools
+      - fail2ban
+    state: present
+    update_cache: yes
+
+- name: Configure firewall (UFW)
+  ufw:
+    state: enabled
+    direction: "{{ item.direction }}"
+    proto: "{{ item.proto }}"
+    port: "{{ item.port }}"
+    rule: "{{ item.rule }}"
+  loop:
+    - { direction: 'in', proto: 'tcp', port: '22', rule: 'allow' }
+    - { direction: 'in', proto: 'tcp', port: '80', rule: 'allow' }
+    - { direction: 'in', proto: 'tcp', port: '443', rule: 'allow' }
+    - { direction: 'in', proto: 'tcp', port: '3000', rule: 'allow' }
+
+- name: Create application user
+  user:
+    name: "{{ app_user }}"
+    groups: sudo
+    shell: /bin/bash
+    home: "{{ app_home }}"
+    createhome: yes
+    state: present
+
+- name: Disable SSH password authentication
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication'
+    line: 'PasswordAuthentication no'
+  notify: Restart SSH
+
+- name: Set timezone to UTC
+  timezone:
+    name: UTC
+
+- name: Configure system limits
+  lineinfile:
+    path: /etc/security/limits.conf
+    line: "{{ item }}"
+    state: present
+  loop:
+    - "{{ app_user }} soft nofile 65536"
+    - "{{ app_user }} hard nofile 65536"
+    - "{{ app_user }} soft nproc 65536"
+    - "{{ app_user }} hard nproc 65536"
+
+- name: Enable IP forwarding
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: '1'
+    sysctl_set: yes
+
+handlers:
+  - name: Restart SSH
+    systemd:
+      name: ssh
+      state: restarted

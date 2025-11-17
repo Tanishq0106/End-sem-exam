@@ -1,0 +1,18 @@
+[Unit]
+Description=Hospital Frontend Service
+After=network.target
+
+[Service]
+Type=simple
+User={{ app_user }}
+WorkingDirectory={{ app_dir }}
+ExecStart=/usr/bin/npm run preview
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+Environment="NODE_ENV=production"
+Environment="PORT={{ app_port }}"
+
+[Install]
+WantedBy=multi-user.target
